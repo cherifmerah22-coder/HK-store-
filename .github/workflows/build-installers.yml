@@ -76,10 +76,42 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/hk-apk-badging.txt
           grep -q "package: name='dz.hkstore.app'" /tmp/hk-apk-badging.txt
           grep -q "native-code: 'arm64-v8a'" /tmp/hk-apk-badging.txt
+      - name: Split verified Android APK into download-safe parts
+        shell: bash
+        run: |
+          mkdir -p dist/android-parts
+          split -b 300m -d -a 2 android/app/build/outputs/apk/debug/app-debug.apk dist/android-parts/HK-STORE-Android.part
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk > dist/android-parts/SHA256SUM.txt
+          test "$(find dist/android-parts -name 'HK-STORE-Android.part*' | wc -l)" -ge 1
+          ls -lh dist/android-parts
       - uses: actions/upload-artifact@v4
         with:
-          name: HK-STORE-Android-APK-Offline-AI
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: HK-STORE-Android-part-01
+          path: dist/android-parts/HK-STORE-Android.part00
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Android-part-02
+          path: dist/android-parts/HK-STORE-Android.part01
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Android-part-03
+          path: dist/android-parts/HK-STORE-Android.part02
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Android-part-04
+          path: dist/android-parts/HK-STORE-Android.part03
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Android-checksum
+          path: dist/android-parts/SHA256SUM.txt
           if-no-files-found: error
           retention-days: 14
 
@@ -172,9 +204,55 @@ jobs:
         run: npm run prepare:web
       - name: Build Windows portable EXE with embedded AI
         run: npm run windows
+      - name: Split Windows installer into download-safe parts
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "Windows installer EXE is missing." }
+          $source = [System.IO.File]::OpenRead($exe.FullName)
+          try {
+            $chunkSize = 300MB
+            $buffer = New-Object byte[] $chunkSize
+            for ($i = 0; ; $i++) {
+              $read = $source.Read($buffer, 0, $buffer.Length)
+              if ($read -le 0) { break }
+              $part = Join-Path dist ("HK-STORE-Windows.part{0:D2}" -f $i)
+              $target = [System.IO.File]::Create($part)
+              try { $target.Write($buffer, 0, $read) } finally { $target.Dispose() }
+            }
+          } finally { $source.Dispose() }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path dist/SHA256SUM-WINDOWS.txt -Value "$hash  $($exe.Name)"
+          $parts = @(Get-ChildItem dist -Filter "HK-STORE-Windows.part*")
+          if ($parts.Count -lt 1 -or $parts.Count -gt 4) { throw "Unexpected Windows part count: $($parts.Count)" }
+          $parts | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
       - uses: actions/upload-artifact@v4
         with:
-          name: HK-STORE-Windows-EXE
-          path: dist/*.exe
+          name: HK-STORE-Windows-part-01
+          path: dist/HK-STORE-Windows.part00
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Windows-part-02
+          path: dist/HK-STORE-Windows.part01
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Windows-part-03
+          path: dist/HK-STORE-Windows.part02
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Windows-part-04
+          path: dist/HK-STORE-Windows.part03
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Windows-checksum
+          path: dist/SHA256SUM-WINDOWS.txt
           if-no-files-found: error
           retention-days: 14

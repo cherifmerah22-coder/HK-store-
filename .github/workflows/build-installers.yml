@@ -82,7 +82,9 @@ jobs:
           mkdir -p dist/android-parts
           split -b 300m -d -a 2 android/app/build/outputs/apk/debug/app-debug.apk dist/android-parts/HK-STORE-Android.part
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk > dist/android-parts/SHA256SUM.txt
-          test "$(find dist/android-parts -name 'HK-STORE-Android.part*' | wc -l)" -ge 1
+          PART_COUNT="$(find dist/android-parts -name 'HK-STORE-Android.part*' | wc -l)"
+          test "$PART_COUNT" -ge 1
+          test "$PART_COUNT" -le 5
           ls -lh dist/android-parts
       - uses: actions/upload-artifact@v4
         with:
@@ -106,6 +108,12 @@ jobs:
         with:
           name: HK-STORE-Android-part-04
           path: dist/android-parts/HK-STORE-Android.part03
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HK-STORE-Android-part-05
+          path: dist/android-parts/HK-STORE-Android.part04
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4

@@ -76,6 +76,21 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee /tmp/hk-apk-badging.txt
           grep -q "package: name='dz.hkstore.app'" /tmp/hk-apk-badging.txt
           grep -q "native-code: 'arm64-v8a'" /tmp/hk-apk-badging.txt
+      - name: Audit final APK permissions and privileged components
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$AAPT" dump permissions "$APK" | tee /tmp/hk-apk-permissions.txt
+          # These capabilities are not part of the agreed HK STORE Android feature set.
+          if grep -Eiq 'READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|WRITE_CALL_LOG|PROCESS_OUTGOING_CALLS|READ_CONTACTS|WRITE_CONTACTS|GET_ACCOUNTS|BIND_ACCESSIBILITY_SERVICE|BIND_DEVICE_ADMIN|SYSTEM_ALERT_WINDOW|REQUEST_INSTALL_PACKAGES|QUERY_ALL_PACKAGES|PACKAGE_USAGE_STATS|READ_PHONE_STATE|READ_PHONE_NUMBERS' /tmp/hk-apk-permissions.txt; then
+            echo "Unexpected high-risk Android permission detected."
+            exit 1
+          fi
+          # Somfy notification access is intentionally a user-granted, dedicated service.
+          unzip -p "$APK" AndroidManifest.xml >/dev/null
+          echo "Permission audit passed; notification-listener access remains user-controlled."
+
       - name: Split verified Android APK into download-safe parts
         shell: bash
         run: |

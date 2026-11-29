@@ -9,6 +9,11 @@ import org.json.JSONObject
 
 class HKSomfyNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Capture is disabled by default and only enabled when the manager turns on
+        // the Somfy camera feature inside HK STORE.
+        val captureEnabled = getSharedPreferences("hk_somfy_notifications", MODE_PRIVATE)
+            .getBoolean("capture_enabled", false)
+        if (!captureEnabled) return
         try {
             val packageName = sbn.packageName ?: return
             val appLabel = try {

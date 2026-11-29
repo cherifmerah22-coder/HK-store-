@@ -56,10 +56,10 @@ class HKLocalAIPlugin : Plugin() {
     @PluginMethod
     fun setSomfyCaptureEnabled(call: PluginCall) {
         val enabled = call.getBoolean("enabled", false) ?: false
-        context.getSharedPreferences("hk_somfy_notifications", 0)
-            .edit()
-            .putBoolean("capture_enabled", enabled)
-            .apply()
+        context.getSharedPreferences("hk_somfy_notifications", 0).edit().apply {
+            putBoolean("capture_enabled", enabled)
+            if (!enabled) putString("events", "[]")
+        }.apply()
         call.resolve(JSObject().put("enabled", enabled))
     }
 

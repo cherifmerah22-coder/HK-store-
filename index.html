@@ -227,6 +227,24 @@ function save(){localStorage.setItem('hkstore_db',JSON.stringify(db));render()}
 function resolveLoginUsername(value){const v=String(value||'').trim().toLowerCase();return v==='admin'||v==='المدير'?'manager':v}
 function refreshLoginUsers(){}
 function saveLanSettings(){let url=$('lanUrl').value.trim(),key=$('lanKey').value.trim();if(url.endsWith('/'))url=url.slice(0,-1);let parsed;try{parsed=new URL(url)}catch{return alert('أدخل عنوان اتصال صحيحاً يبدأ بـ https://')}if(parsed.protocol!=='https:')return alert('الاتصال بين الأجهزة يتطلب HTTPS وشهادة موثوقة. HTTP غير مسموح عبر الشبكة.');if(!key)return alert('أدخل رمز ربط اللوح');lanSettings={url,key};localStorage.setItem('hkstore_lan',JSON.stringify(lanSettings));alert('تم حفظ اتصال HTTPS الآمن')}
+function requestPasswordChange(){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');
+  overlay.id='hkPasswordChangeOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:#07111ddd;direction:rtl';
+  overlay.innerHTML='<section style="width:min(440px,100%);background:#fff;color:#17212b;border-radius:18px;padding:24px;box-shadow:0 20px 70px #0008"><h2 style="margin:0 0 8px">تأمين حساب المدير</h2><p style="margin:0 0 16px;color:#52616d">أنشئ كلمة مرور جديدة من 8 أحرف على الأقل للمتابعة.</p><label style="display:block;margin:10px 0 5px">كلمة المرور الجديدة</label><input id="hkNewPassword" type="password" autocomplete="new-password" minlength="8" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #b8c4ce;border-radius:9px"><label style="display:block;margin:12px 0 5px">تأكيد كلمة المرور</label><input id="hkConfirmPassword" type="password" autocomplete="new-password" minlength="8" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #b8c4ce;border-radius:9px"><p id="hkPasswordChangeError" style="min-height:22px;color:#b42318;margin:10px 0"></p><div style="display:flex;gap:10px"><button id="hkSavePassword" style="flex:1;padding:12px;border:0;border-radius:9px;background:#245b3b;color:#fff;font-weight:700">حفظ ومتابعة</button><button id="hkCancelPassword" style="padding:12px 16px;border:1px solid #ccd4da;border-radius:9px;background:#f5f7f9;color:#263238">إلغاء</button></div></section>';
+  document.body.appendChild(overlay);
+  const finish=value=>{overlay.remove();resolve(value)};
+  const first=overlay.querySelector('#hkNewPassword'),confirm=overlay.querySelector('#hkConfirmPassword'),error=overlay.querySelector('#hkPasswordChangeError');
+  overlay.querySelector('#hkCancelPassword').addEventListener('click',()=>finish(null));
+  overlay.querySelector('#hkSavePassword').addEventListener('click',()=>{
+   if(first.value.length<8){error.textContent='كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.';first.focus();return}
+   if(first.value!==confirm.value){error.textContent='كلمتا المرور غير متطابقتين.';confirm.focus();return}
+   finish(first.value);
+  });
+  first.focus();
+ });
+}
 async function login(){
  const username=resolveLoginUsername($('loginUsername').value),p=$('loginPin').value,u=db.users[username];
  $('loginError').textContent='';
@@ -241,11 +259,8 @@ async function login(){
   }
   if(!valid){$('loginError').textContent='اسم المستخدم أو كلمة المرور غير صحيح. تحقق من الحساب المحدد وكلمة المرور.';return}
   if(u.mustChangePassword){
-   const next=prompt('هذه أول مرة تدخل فيها بحساب المدير. أنشئ كلمة مرور جديدة من 8 أحرف على الأقل:');
+   const next=await requestPasswordChange();
    if(next===null){$('loginError').textContent='تم إلغاء تغيير كلمة المرور. أعد الدخول واكمل إنشاء كلمة مرور جديدة.';return}
-   if(String(next).length<8){$('loginError').textContent='كلمة المرور الجديدة قصيرة. يجب أن تتكون من 8 أحرف على الأقل. كلمة المرور الحالية لم تتغير.';return}
-   const confirmNext=prompt('أعد كتابة كلمة المرور الجديدة للتأكيد:');
-   if(next!==confirmNext){$('loginError').textContent='كلمتا المرور غير متطابقتين. أعد المحاولة.';return}
    await setUserPassword(u,String(next));u.mustChangePassword=false;save();
   }
   current=username;restoreSaleCart();$('loginView').classList.add('hidden');$('app').classList.remove('hidden');$('who').textContent=u.name;applyPermissions();render();
